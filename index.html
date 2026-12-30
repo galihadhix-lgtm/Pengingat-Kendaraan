@@ -1,0 +1,429 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="description" content="Aplikasi pengingat servis, ganti oli, dan pajak kendaraan pribadi untuk web laptop dan HP." />
+  <title>ReminderKu — Pengingat Kendaraan Pribadi</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./icon.svg" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar (Desktop) / Header (Mobile) -->
+    <aside class="sidebar" aria-label="Navigasi Utama">
+      <div class="brand">
+        <img src="./icon.svg" alt="Logo ReminderKu" class="brand-logo" />
+        <div>
+          <h1 class="brand-title">ReminderKu</h1>
+          <p class="brand-sub">Kendaraan Pribadi</p>
+        </div>
+      </div>
+
+      <nav class="nav-desktop">
+        <button class="nav-item active" data-tab="reminders" type="button">
+          <span class="nav-icon">🔔</span>
+          <span>Pengingat</span>
+          <span class="nav-badge" id="nav-badge-due" hidden>0</span>
+        </button>
+        <button class="nav-item" data-tab="vehicles" type="button">
+          <span class="nav-icon">🚗</span>
+          <span>Kendaraan</span>
+        </button>
+        <button class="nav-item" data-tab="history" type="button">
+          <span class="nav-icon">🧾</span>
+          <span>Riwayat Servis</span>
+        </button>
+        <button class="nav-item" data-tab="settings" type="button">
+          <span class="nav-icon">⚙️</span>
+          <span>Backup &amp; Pengaturan</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button id="btn-theme-toggle" class="btn btn-ghost btn-full" type="button">
+          <span id="theme-icon">🌙</span>
+          <span id="theme-label">Mode Gelap</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="main-wrap">
+      <header class="mobile-header">
+        <div class="brand-mini">
+          <img src="./icon.svg" alt="Logo" class="brand-logo-sm" />
+          <span class="brand-title-sm">ReminderKu</span>
+        </div>
+        <div class="mobile-header-actions">
+          <button id="btn-install-pwa" class="btn btn-sm btn-outline" type="button" hidden>📲 Install</button>
+          <button id="btn-theme-toggle-mobile" class="icon-btn" type="button" aria-label="Ganti Tema">🌙</button>
+        </div>
+      </header>
+
+      <main class="main-content">
+        <!-- TAB 1: PENGINGAT -->
+        <section id="tab-reminders" class="tab-panel active">
+          <div class="page-header">
+            <div>
+              <h2>Pengingat Kendaraan</h2>
+              <p class="subtitle">Pantau jadwal servis, ganti oli, dan pajak agar tidak terlewat.</p>
+            </div>
+            <div class="header-actions">
+              <button id="btn-add-reminder" class="btn btn-primary" type="button">+ Tambah Pengingat</button>
+            </div>
+          </div>
+
+          <!-- Summary Cards -->
+          <div class="stats-grid">
+            <div class="stat-card stat-danger" data-filter-status="overdue" role="button" tabindex="0">
+              <span class="stat-label">Terlambat</span>
+              <strong class="stat-value" id="stat-overdue">0</strong>
+            </div>
+            <div class="stat-card stat-warning" data-filter-status="soon" role="button" tabindex="0">
+              <span class="stat-label">Segera</span>
+              <strong class="stat-value" id="stat-soon">0</strong>
+            </div>
+            <div class="stat-card stat-success" data-filter-status="ok" role="button" tabindex="0">
+              <span class="stat-label">Aman</span>
+              <strong class="stat-value" id="stat-ok">0</strong>
+            </div>
+            <div class="stat-card stat-neutral" data-filter-status="all" role="button" tabindex="0">
+              <span class="stat-label">Total Aktif</span>
+              <strong class="stat-value" id="stat-total">0</strong>
+            </div>
+          </div>
+
+          <!-- Filter Bar -->
+          <div class="filter-bar">
+            <div class="filter-group">
+              <label for="filter-vehicle" class="sr-only">Filter Kendaraan</label>
+              <select id="filter-vehicle" class="input-select">
+                <option value="all">Semua Kendaraan</option>
+              </select>
+            </div>
+            <div class="filter-group">
+              <label for="filter-status" class="sr-only">Filter Status</label>
+              <select id="filter-status" class="input-select">
+                <option value="all">Semua Status</option>
+                <option value="overdue">Terlambat</option>
+                <option value="soon">Segera (≤ 7 hari / ≤ 500 km)</option>
+                <option value="ok">Aman</option>
+              </select>
+            </div>
+            <div class="filter-group filter-search">
+              <label for="search-reminder" class="sr-only">Cari pengingat</label>
+              <input id="search-reminder" class="input-text" type="search" placeholder="Cari servis, oli, pajak..." />
+            </div>
+          </div>
+
+          <!-- Reminders List -->
+          <div id="reminders-list" class="cards-grid"></div>
+        </section>
+
+        <!-- TAB 2: KENDARAAN -->
+        <section id="tab-vehicles" class="tab-panel">
+          <div class="page-header">
+            <div>
+              <h2>Daftar Kendaraan</h2>
+              <p class="subtitle">Kelola mobil atau motor pribadi beserta odometer saat ini.</p>
+            </div>
+            <div class="header-actions">
+              <button id="btn-add-vehicle" class="btn btn-primary" type="button">+ Tambah Kendaraan</button>
+            </div>
+          </div>
+          <div id="vehicles-list" class="cards-grid"></div>
+        </section>
+
+        <!-- TAB 3: RIWAYAT SERVIS -->
+        <section id="tab-history" class="tab-panel">
+          <div class="page-header">
+            <div>
+              <h2>Riwayat Servis &amp; Biaya</h2>
+              <p class="subtitle">Catatan perawatan yang sudah selesai dikerjakan.</p>
+            </div>
+            <div class="header-actions">
+              <select id="filter-history-vehicle" class="input-select">
+                <option value="all">Semua Kendaraan</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="history-summary-card">
+            <div>
+              <span class="stat-label">Total Pengeluaran Tercatat</span>
+              <strong class="history-total" id="history-total-cost">Rp 0</strong>
+            </div>
+            <div class="history-count-wrap">
+              <span class="stat-label">Jumlah Servis</span>
+              <strong id="history-total-count">0</strong>
+            </div>
+          </div>
+
+          <div id="history-list" class="history-list"></div>
+        </section>
+
+        <!-- TAB 4: PENGATURAN & BACKUP -->
+        <section id="tab-settings" class="tab-panel">
+          <div class="page-header">
+            <div>
+              <h2>Backup &amp; Pengaturan</h2>
+              <p class="subtitle">Data tersimpan aman di browser perangkat ini. Gunakan Export/Import untuk pindah antara laptop &amp; HP.</p>
+            </div>
+          </div>
+
+          <div class="settings-grid">
+            <div class="card settings-card">
+              <h3>🔔 Notifikasi Browser</h3>
+              <p class="muted">Aktifkan notifikasi agar mendapat pengingat saat aplikasi dibuka ketika ada jadwal terlambat atau segera jatuh tempo.</p>
+              <div class="settings-row">
+                <span id="notif-status-text" class="badge badge-neutral">Status: Belum dicek</span>
+                <button id="btn-enable-notif" class="btn btn-outline" type="button">Aktifkan Notifikasi</button>
+              </div>
+            </div>
+
+            <div class="card settings-card">
+              <h3>🔄 Backup &amp; Sinkronisasi (Laptop ↔ HP)</h3>
+              <p class="muted">Unduh file backup JSON dari laptop lalu import di HP (atau sebaliknya) agar data kendaraan selalu sama.</p>
+              <div class="btn-row">
+                <button id="btn-export-json" class="btn btn-primary" type="button">⬇️ Export Data (.json)</button>
+                <label class="btn btn-outline file-btn">
+                  ⬆️ Import Data (.json)
+                  <input id="input-import-json" type="file" accept=".json,application/json" hidden />
+                </label>
+              </div>
+            </div>
+
+            <div class="card settings-card">
+              <h3>📲 Pasang di HP &amp; Laptop (PWA)</h3>
+              <ul class="guide-list">
+                <li><strong>Android (Chrome):</strong> Ketuk menu <code>⋮</code> → <em>Tambahkan ke Layar Utama / Install App</em>.</li>
+                <li><strong>iPhone (Safari):</strong> Ketuk tombol <em>Share</em> → <em>Add to Home Screen</em>.</li>
+                <li><strong>Laptop (Chrome/Edge):</strong> Klik ikon install di ujung kanan address bar.</li>
+              </ul>
+            </div>
+
+            <div class="card settings-card">
+              <h3>🧹 Kelola Data</h3>
+              <p class="muted">Muat ulang data contoh atau hapus seluruh data lokal di perangkat ini.</p>
+              <div class="btn-row">
+                <button id="btn-load-sample" class="btn btn-outline" type="button">Isi Contoh Data</button>
+                <button id="btn-clear-all" class="btn btn-danger-outline" type="button">Hapus Semua Data</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <!-- Bottom Navigation (Mobile) -->
+    <nav class="nav-mobile" aria-label="Navigasi Bawah">
+      <button class="nav-mobile-item active" data-tab="reminders" type="button">
+        <span class="nav-icon">🔔</span>
+        <span>Pengingat</span>
+      </button>
+      <button class="nav-mobile-item" data-tab="vehicles" type="button">
+        <span class="nav-icon">🚗</span>
+        <span>Kendaraan</span>
+      </button>
+      <button class="nav-mobile-item" data-tab="history" type="button">
+        <span class="nav-icon">🧾</span>
+        <span>Riwayat</span>
+      </button>
+      <button class="nav-mobile-item" data-tab="settings" type="button">
+        <span class="nav-icon">⚙️</span>
+        <span>Backup</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: KENDARAAN -->
+  <div id="modal-vehicle" class="modal" hidden>
+    <div class="modal-backdrop" data-close-modal="modal-vehicle"></div>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-vehicle-title">
+      <div class="modal-header">
+        <h3 id="modal-vehicle-title">Tambah Kendaraan</h3>
+        <button class="icon-btn" type="button" data-close-modal="modal-vehicle" aria-label="Tutup">✕</button>
+      </div>
+      <form id="form-vehicle" class="modal-body">
+        <input type="hidden" id="vehicle-id" />
+        <div class="form-group">
+          <label for="vehicle-type">Jenis Kendaraan</label>
+          <select id="vehicle-type" class="input-select" required>
+            <option value="car">🚗 Mobil</option>
+            <option value="motorcycle">🏍️ Motor</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="vehicle-name">Nama / Tipe Kendaraan</label>
+          <input id="vehicle-name" class="input-text" type="text" placeholder="Contoh: Honda Brio RS / Vario 160" required />
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="vehicle-plate">Plat Nomor (opsional)</label>
+            <input id="vehicle-plate" class="input-text" type="text" placeholder="Contoh: B 1234 XYZ" />
+          </div>
+          <div class="form-group">
+            <label for="vehicle-odometer">Odometer Saat Ini (km)</label>
+            <input id="vehicle-odometer" class="input-text" type="number" min="0" step="1" placeholder="25000" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="vehicle-notes">Catatan (opsional)</label>
+          <input id="vehicle-notes" class="input-text" type="text" placeholder="Contoh: Tahun 2022, warna putih" />
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal="modal-vehicle">Batal</button>
+          <button class="btn btn-primary" type="submit">Simpan Kendaraan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PENGINGAT -->
+  <div id="modal-reminder" class="modal" hidden>
+    <div class="modal-backdrop" data-close-modal="modal-reminder"></div>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-reminder-title">
+      <div class="modal-header">
+        <h3 id="modal-reminder-title">Tambah Pengingat</h3>
+        <button class="icon-btn" type="button" data-close-modal="modal-reminder" aria-label="Tutup">✕</button>
+      </div>
+      <form id="form-reminder" class="modal-body">
+        <input type="hidden" id="reminder-id" />
+        <div class="form-group">
+          <label for="reminder-vehicle">Kendaraan</label>
+          <select id="reminder-vehicle" class="input-select" required></select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="reminder-category">Kategori</label>
+            <select id="reminder-category" class="input-select" required>
+              <option value="Ganti Oli">🛢️ Ganti Oli</option>
+              <option value="Servis Rutin">🔧 Servis Rutin</option>
+              <option value="Pajak Tahunan (STNK)">📄 Pajak Tahunan (STNK)</option>
+              <option value="Pajak 5 Tahunan / Plat">🪪 Pajak 5 Tahunan / Plat</option>
+              <option value="Ban &amp; Rem">🛞 Ban &amp; Rem</option>
+              <option value="Aki / Kelistrikan">🔋 Aki / Kelistrikan</option>
+              <option value="Asuransi">🛡️ Asuransi</option>
+              <option value="Lainnya">📌 Lainnya</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="reminder-title">Judul Pengingat</label>
+            <input id="reminder-title" class="input-text" type="text" placeholder="Contoh: Ganti Oli Mesin" required />
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="reminder-due-date">Tanggal Jatuh Tempo</label>
+            <input id="reminder-due-date" class="input-text" type="date" />
+          </div>
+          <div class="form-group">
+            <label for="reminder-due-km">Target Kilometer (km)</label>
+            <input id="reminder-due-km" class="input-text" type="number" min="0" step="100" placeholder="Opsional, misal 30000" />
+          </div>
+        </div>
+        <p class="form-hint">Isi minimal salah satu: Tanggal Jatuh Tempo atau Target Kilometer (atau keduanya).</p>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="reminder-repeat-months">Ulangi Tiap (Bulan)</label>
+            <input id="reminder-repeat-months" class="input-text" type="number" min="0" step="1" placeholder="0 = tidak berulang" />
+          </div>
+          <div class="form-group">
+            <label for="reminder-repeat-km">Ulangi Tiap (km)</label>
+            <input id="reminder-repeat-km" class="input-text" type="number" min="0" step="500" placeholder="0 = tidak berulang" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="reminder-notes">Catatan (opsional)</label>
+          <textarea id="reminder-notes" class="input-text" rows="2" placeholder="Contoh: Pakai oli 0W-20, bengkel langganan"></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal="modal-reminder">Batal</button>
+          <button class="btn btn-primary" type="submit">Simpan Pengingat</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: SELESAI SERVIS -->
+  <div id="modal-complete" class="modal" hidden>
+    <div class="modal-backdrop" data-close-modal="modal-complete"></div>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-complete-title">
+      <div class="modal-header">
+        <h3 id="modal-complete-title">Tandai Selesai</h3>
+        <button class="icon-btn" type="button" data-close-modal="modal-complete" aria-label="Tutup">✕</button>
+      </div>
+      <form id="form-complete" class="modal-body">
+        <input type="hidden" id="complete-reminder-id" />
+        <p id="complete-summary" class="complete-summary"></p>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="complete-date">Tanggal Selesai</label>
+            <input id="complete-date" class="input-text" type="date" required />
+          </div>
+          <div class="form-group">
+            <label for="complete-km">Odometer Saat Servis (km)</label>
+            <input id="complete-km" class="input-text" type="number" min="0" step="1" required />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="complete-cost">Biaya (Rp, opsional)</label>
+          <input id="complete-cost" class="input-text" type="number" min="0" step="1000" placeholder="Contoh: 350000" />
+        </div>
+
+        <div class="form-group">
+          <label for="complete-notes">Catatan Bengkel / Keterangan</label>
+          <textarea id="complete-notes" class="input-text" rows="2" placeholder="Contoh: Ganti oli + filter oli di bengkel resmi"></textarea>
+        </div>
+
+        <div id="complete-next-info" class="info-box" hidden></div>
+
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal="modal-complete">Batal</button>
+          <button class="btn btn-success" type="submit">✓ Selesai &amp; Catat Riwayat</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: UPDATE KM CEPAT -->
+  <div id="modal-odometer" class="modal" hidden>
+    <div class="modal-backdrop" data-close-modal="modal-odometer"></div>
+    <div class="modal-dialog modal-sm" role="dialog" aria-modal="true" aria-labelledby="modal-odometer-title">
+      <div class="modal-header">
+        <h3 id="modal-odometer-title">Update Odometer</h3>
+        <button class="icon-btn" type="button" data-close-modal="modal-odometer" aria-label="Tutup">✕</button>
+      </div>
+      <form id="form-odometer" class="modal-body">
+        <input type="hidden" id="odometer-vehicle-id" />
+        <p id="odometer-vehicle-label" class="muted"></p>
+        <div class="form-group">
+          <label for="odometer-value">Kilometer Terbaru (km)</label>
+          <input id="odometer-value" class="input-text" type="number" min="0" step="1" required />
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal="modal-odometer">Batal</button>
+          <button class="btn btn-primary" type="submit">Simpan KM</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
