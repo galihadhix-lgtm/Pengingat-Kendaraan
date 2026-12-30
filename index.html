@@ -140,32 +140,73 @@
           <div id="vehicles-list" class="cards-grid"></div>
         </section>
 
-        <!-- TAB 3: RIWAYAT SERVIS -->
+        <!-- TAB 3: RIWAYAT SERVIS & BBM -->
         <section id="tab-history" class="tab-panel">
           <div class="page-header">
             <div>
-              <h2>Riwayat Servis &amp; Biaya</h2>
-              <p class="subtitle">Catatan perawatan yang sudah selesai dikerjakan.</p>
+              <h2>Riwayat &amp; Pengeluaran</h2>
+              <p class="subtitle">Catatan servis, pajak, dan pengisian BBM kendaraan Anda.</p>
             </div>
-            <div class="header-actions">
+            <div class="header-actions btn-row">
+              <button id="btn-add-fuel" class="btn btn-primary" type="button">+ Catat BBM</button>
+              <button id="btn-export-csv" class="btn btn-outline" type="button">⬇️ Export CSV</button>
+            </div>
+          </div>
+
+          <!-- Sub-tabs: Servis vs BBM -->
+          <div class="subtabs" role="tablist">
+            <button class="subtab-btn active" data-subtab="service" type="button">🧾 Riwayat Servis</button>
+            <button class="subtab-btn" data-subtab="fuel" type="button">⛽ Catatan BBM</button>
+          </div>
+
+          <div class="filter-bar">
+            <div class="filter-group">
+              <label for="filter-history-vehicle" class="sr-only">Filter Kendaraan Riwayat</label>
               <select id="filter-history-vehicle" class="input-select">
                 <option value="all">Semua Kendaraan</option>
               </select>
             </div>
-          </div>
-
-          <div class="history-summary-card">
-            <div>
-              <span class="stat-label">Total Pengeluaran Tercatat</span>
-              <strong class="history-total" id="history-total-cost">Rp 0</strong>
-            </div>
-            <div class="history-count-wrap">
-              <span class="stat-label">Jumlah Servis</span>
-              <strong id="history-total-count">0</strong>
+            <div class="filter-group filter-search">
+              <label for="search-history" class="sr-only">Cari riwayat</label>
+              <input id="search-history" class="input-text" type="search" placeholder="Cari servis, bengkel, atau BBM..." />
             </div>
           </div>
 
-          <div id="history-list" class="history-list"></div>
+          <!-- Sub-panel: Riwayat Servis -->
+          <div id="subpanel-service" class="subpanel active">
+            <div class="history-summary-card">
+              <div>
+                <span class="stat-label">Total Pengeluaran Servis</span>
+                <strong class="history-total" id="history-total-cost">Rp 0</strong>
+              </div>
+              <div class="history-count-wrap">
+                <span class="stat-label">Jumlah Servis</span>
+                <strong id="history-total-count">0</strong>
+              </div>
+            </div>
+
+            <div id="history-list" class="history-list"></div>
+          </div>
+
+          <!-- Sub-panel: Catatan BBM -->
+          <div id="subpanel-fuel" class="subpanel">
+            <div class="stats-grid stats-grid-3">
+              <div class="stat-card stat-neutral">
+                <span class="stat-label">Total Biaya BBM</span>
+                <strong class="stat-value" id="fuel-total-cost">Rp 0</strong>
+              </div>
+              <div class="stat-card stat-success">
+                <span class="stat-label">Rata-rata Konsumsi</span>
+                <strong class="stat-value" id="fuel-avg-kml">- km/L</strong>
+              </div>
+              <div class="stat-card stat-warning">
+                <span class="stat-label">Total Liter</span>
+                <strong class="stat-value" id="fuel-total-liters">0 L</strong>
+              </div>
+            </div>
+
+            <div id="fuel-list" class="history-list"></div>
+          </div>
         </section>
 
         <!-- TAB 4: PENGATURAN & BACKUP -->
@@ -275,8 +316,12 @@
         </div>
         <div class="form-group">
           <label for="vehicle-notes">Catatan (opsional)</label>
-          <input id="vehicle-notes" class="input-text" type="text" placeholder="Contoh: Tahun 2022, warna putih" />
+          <input id="vehicle-notes" class="input-text" type="text" placeholder="Contoh: Tahun 2022, oli 0W-20, bengkel langganan" />
         </div>
+        <label id="vehicle-template-wrap" class="checkbox-row">
+          <input id="vehicle-auto-template" type="checkbox" checked />
+          <span>Otomatis buatkan jadwal standar (Ganti Oli, Servis Rutin, Pajak STNK)</span>
+        </label>
         <div class="modal-footer">
           <button class="btn btn-ghost" type="button" data-close-modal="modal-vehicle">Batal</button>
           <button class="btn btn-primary" type="submit">Simpan Kendaraan</button>
@@ -380,7 +425,7 @@
 
         <div class="form-group">
           <label for="complete-cost">Biaya (Rp, opsional)</label>
-          <input id="complete-cost" class="input-text" type="number" min="0" step="1000" placeholder="Contoh: 350000" />
+          <input id="complete-cost" class="input-text" type="number" min="0" step="1" placeholder="Contoh: 350000" />
         </div>
 
         <div class="form-group">
@@ -416,6 +461,55 @@
         <div class="modal-footer">
           <button class="btn btn-ghost" type="button" data-close-modal="modal-odometer">Batal</button>
           <button class="btn btn-primary" type="submit">Simpan KM</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: CATAT BBM -->
+  <div id="modal-fuel" class="modal" hidden>
+    <div class="modal-backdrop" data-close-modal="modal-fuel"></div>
+    <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-fuel-title">
+      <div class="modal-header">
+        <h3 id="modal-fuel-title">Catat Isi BBM</h3>
+        <button class="icon-btn" type="button" data-close-modal="modal-fuel" aria-label="Tutup">✕</button>
+      </div>
+      <form id="form-fuel" class="modal-body">
+        <div class="form-group">
+          <label for="fuel-vehicle">Kendaraan</label>
+          <select id="fuel-vehicle" class="input-select" required></select>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="fuel-date">Tanggal Isi</label>
+            <input id="fuel-date" class="input-text" type="date" required />
+          </div>
+          <div class="form-group">
+            <label for="fuel-odometer">Odometer Saat Isi (km)</label>
+            <input id="fuel-odometer" class="input-text" type="number" min="0" step="1" required />
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group">
+            <label for="fuel-liters">Jumlah BBM (Liter)</label>
+            <input id="fuel-liters" class="input-text" type="number" min="0.1" step="0.01" placeholder="Contoh: 25.5" required />
+          </div>
+          <div class="form-group">
+            <label for="fuel-cost">Total Biaya (Rp)</label>
+            <input id="fuel-cost" class="input-text" type="number" min="0" step="1" placeholder="Contoh: 250000" required />
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="fuel-type">Jenis BBM (opsional)</label>
+          <input id="fuel-type" class="input-text" type="text" placeholder="Contoh: Pertamax / Pertalite / Shell Super" />
+        </div>
+        <label class="checkbox-row">
+          <input id="fuel-full-tank" type="checkbox" checked />
+          <span>Isi penuh (Full Tank) — untuk hitung konsumsi km/L akurat</span>
+        </label>
+        <div class="modal-footer">
+          <button class="btn btn-ghost" type="button" data-close-modal="modal-fuel">Batal</button>
+          <button class="btn btn-primary" type="submit">Simpan Catatan BBM</button>
         </div>
       </form>
     </div>

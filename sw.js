@@ -1,4 +1,4 @@
-const CACHE_NAME = 'reminder-kendaraan-v3';
+const CACHE_NAME = 'reminder-kendaraan-v4';
 const ASSETS = [
   './',
   './index.html',

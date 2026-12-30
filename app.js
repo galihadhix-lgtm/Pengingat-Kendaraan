@@ -144,6 +144,28 @@
           cost: 480000,
           notes: 'Bengkel resmi'
         }
+      ],
+      fuels: [
+        {
+          id: uid('fuel'),
+          vehicleId: v1,
+          date: addDaysISO(today, -14),
+          odometer: 33750,
+          liters: 30,
+          cost: 388500,
+          fuelType: 'Pertamax',
+          fullTank: true
+        },
+        {
+          id: uid('fuel'),
+          vehicleId: v1,
+          date: addDaysISO(today, -2),
+          odometer: 34200,
+          liters: 28.5,
+          cost: 369075,
+          fuelType: 'Pertamax',
+          fullTank: true
+        }
       ]
     };
   }
@@ -163,7 +185,8 @@
       return {
         vehicles: Array.isArray(parsed.vehicles) ? parsed.vehicles : [],
         reminders: Array.isArray(parsed.reminders) ? parsed.reminders : [],
-        history: Array.isArray(parsed.history) ? parsed.history : []
+        history: Array.isArray(parsed.history) ? parsed.history : [],
+        fuels: Array.isArray(parsed.fuels) ? parsed.fuels : []
       };
     } catch {
       return createSampleData();
@@ -251,6 +274,7 @@
     const filterSelect = $('#filter-vehicle');
     const historyFilter = $('#filter-history-vehicle');
     const remVehicle = $('#reminder-vehicle');
+    const fuelVehicle = $('#fuel-vehicle');
 
     const prevFilter = filterSelect.value || 'all';
     const prevHist = historyFilter.value || 'all';
@@ -265,9 +289,9 @@
 
     filterSelect.innerHTML = `<option value="all">Semua Kendaraan</option>${opts}`;
     historyFilter.innerHTML = `<option value="all">Semua Kendaraan</option>${opts}`;
-    remVehicle.innerHTML = state.vehicles.length
-      ? opts
-      : '<option value="">-- Tambah kendaraan dulu --</option>';
+    const fallbackOpt = '<option value="">-- Tambah kendaraan dulu --</option>';
+    remVehicle.innerHTML = state.vehicles.length ? opts : fallbackOpt;
+    if (fuelVehicle) fuelVehicle.innerHTML = state.vehicles.length ? opts : fallbackOpt;
 
     if ([...filterSelect.options].some((o) => o.value === prevFilter)) filterSelect.value = prevFilter;
     if ([...historyFilter.options].some((o) => o.value === prevHist)) historyFilter.value = prevHist;
@@ -459,9 +483,18 @@
   function renderHistory() {
     const listEl = $('#history-list');
     const filterVeh = $('#filter-history-vehicle').value;
+    const search = ($('#search-history').value || '').trim().toLowerCase();
 
     const items = state.history
-      .filter((h) => filterVeh === 'all' || h.vehicleId === filterVeh)
+      .filter((h) => {
+        if (filterVeh !== 'all' && h.vehicleId !== filterVeh) return false;
+        if (search) {
+          const veh = getVehicle(h.vehicleId);
+          const hay = `${h.title} ${h.category} ${h.notes || ''} ${veh?.name || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      })
       .slice()
       .sort((a, b) => (b.date || '').localeCompare(a.date || ''));
 
@@ -502,11 +535,109 @@
       .join('');
   }
 
+  function computeFuelEfficiencyMap() {
+    const map = {};
+    const byVeh = {};
+    state.fuels.forEach((f) => {
+      if (!byVeh[f.vehicleId]) byVeh[f.vehicleId] = [];
+      byVeh[f.vehicleId].push(f);
+    });
+
+    Object.values(byVeh).forEach((entries) => {
+      const sorted = entries.slice().sort((a, b) => Number(a.odometer) - Number(b.odometer));
+      let lastFull = null;
+      let litersSinceFull = 0;
+      sorted.forEach((f) => {
+        if (!lastFull) {
+          if (f.fullTank) {
+            lastFull = f;
+            litersSinceFull = 0;
+          }
+          return;
+        }
+        litersSinceFull += Number(f.liters || 0);
+        if (f.fullTank) {
+          const dist = Number(f.odometer) - Number(lastFull.odometer);
+          if (dist > 0 && litersSinceFull > 0) {
+            map[f.id] = dist / litersSinceFull;
+          }
+          lastFull = f;
+          litersSinceFull = 0;
+        }
+      });
+    });
+    return map;
+  }
+
+  function renderFuel() {
+    const listEl = $('#fuel-list');
+    if (!listEl) return;
+    const filterVeh = $('#filter-history-vehicle').value;
+    const search = ($('#search-history').value || '').trim().toLowerCase();
+    const effMap = computeFuelEfficiencyMap();
+
+    const items = state.fuels
+      .filter((f) => {
+        if (filterVeh !== 'all' && f.vehicleId !== filterVeh) return false;
+        if (search) {
+          const veh = getVehicle(f.vehicleId);
+          const hay = `${f.fuelType || ''} ${veh?.name || ''} ${veh?.plate || ''}`.toLowerCase();
+          if (!hay.includes(search)) return false;
+        }
+        return true;
+      })
+      .slice()
+      .sort((a, b) => (b.date || '').localeCompare(a.date || '') || Number(b.odometer) - Number(a.odometer));
+
+    const totalCost = items.reduce((s, f) => s + Number(f.cost || 0), 0);
+    const totalLiters = items.reduce((s, f) => s + Number(f.liters || 0), 0);
+    const effValues = items.map((f) => effMap[f.id]).filter((v) => typeof v === 'number');
+    const avgKml = effValues.length ? (effValues.reduce((a, b) => a + b, 0) / effValues.length).toFixed(1) : '-';
+
+    $('#fuel-total-cost').textContent = formatRupiah(totalCost);
+    $('#fuel-avg-kml').textContent = avgKml === '-' ? '- km/L' : `${avgKml} km/L`;
+    $('#fuel-total-liters').textContent = `${totalLiters.toFixed(1)} L`;
+
+    if (items.length === 0) {
+      listEl.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-state-icon">⛽</div>
+          <h3>Belum ada catatan BBM</h3>
+          <p>Klik "+ Catat BBM" untuk mencatat pengisian bensin, biaya, dan menghitung konsumsi km/L.</p>
+        </div>
+      `;
+      return;
+    }
+
+    listEl.innerHTML = items
+      .map((f) => {
+        const veh = getVehicle(f.vehicleId);
+        const vehName = veh ? `${veh.type === 'motorcycle' ? '🏍️' : '🚗'} ${veh.name}` : 'Kendaraan dihapus';
+        const kml = effMap[f.id];
+        return `
+          <div class="history-item">
+            <div>
+              <strong>${escapeHTML(f.fuelType || 'Isi BBM')} ${f.fullTank ? '• Full Tank' : ''}</strong>
+              <div class="card-meta">${escapeHTML(vehName)} • ${Number(f.liters).toFixed(2)} Liter</div>
+              <div class="card-meta">📅 ${formatDateID(f.date)} • 🛣️ ${formatNumber(f.odometer)} km</div>
+            </div>
+            <div class="history-item-side">
+              <span class="history-cost">${formatRupiah(f.cost)}</span>
+              ${kml ? `<span class="badge badge-success">${kml.toFixed(1)} km/L</span>` : ''}
+              <button class="btn btn-sm btn-ghost" data-action="delete-fuel" data-id="${escapeHTML(f.id)}" type="button">Hapus</button>
+            </div>
+          </div>
+        `;
+      })
+      .join('');
+  }
+
   function renderAll() {
     renderVehicleOptions();
     renderReminders();
     renderVehicles();
     renderHistory();
+    renderFuel();
     updateNotifBadge();
   }
 
@@ -519,6 +650,8 @@
     $('#vehicle-plate').value = '';
     $('#vehicle-odometer').value = '';
     $('#vehicle-notes').value = '';
+    $('#vehicle-auto-template').checked = true;
+    $('#vehicle-template-wrap').hidden = false;
     openModal('modal-vehicle');
   }
 
@@ -532,7 +665,38 @@
     $('#vehicle-plate').value = v.plate || '';
     $('#vehicle-odometer').value = v.odometer ?? 0;
     $('#vehicle-notes').value = v.notes || '';
+    $('#vehicle-template-wrap').hidden = true;
     openModal('modal-vehicle');
+  }
+
+  function createStandardReminders(vehicle) {
+    const today = todayISO();
+    const odo = Number(vehicle.odometer || 0);
+    const templates = vehicle.type === 'motorcycle'
+      ? [
+          { category: 'Ganti Oli', title: 'Ganti Oli Mesin', months: 2, km: 2500, notes: 'Jadwal standar motor' },
+          { category: 'Servis Rutin', title: 'Servis Rutin / CVT', months: 4, km: 4000, notes: 'Cek rem, busi, dan CVT/rantai' },
+          { category: 'Pajak Tahunan (STNK)', title: 'Bayar Pajak STNK Tahunan', months: 12, km: 0, notes: 'Siapkan STNK & KTP' }
+        ]
+      : [
+          { category: 'Ganti Oli', title: 'Ganti Oli Mesin + Filter', months: 6, km: 5000, notes: 'Jadwal standar mobil' },
+          { category: 'Servis Rutin', title: 'Servis Rutin Berkala', months: 6, km: 10000, notes: 'Cek rem, aki, dan spooring/balancing' },
+          { category: 'Pajak Tahunan (STNK)', title: 'Bayar Pajak STNK Tahunan', months: 12, km: 0, notes: 'Siapkan STNK & KTP' }
+        ];
+
+    templates.forEach((t) => {
+      state.reminders.push({
+        id: uid('rem'),
+        vehicleId: vehicle.id,
+        category: t.category,
+        title: t.title,
+        dueDate: addMonthsISO(today, t.months),
+        dueKm: t.km > 0 ? odo + t.km : null,
+        repeatMonths: t.months,
+        repeatKm: t.km,
+        notes: t.notes
+      });
+    });
   }
 
   function handleSaveVehicle(e) {
@@ -553,7 +717,12 @@
       showToast('Kendaraan diperbarui.');
     } else {
       state.vehicles.push(data);
-      showToast('Kendaraan ditambahkan.');
+      if ($('#vehicle-auto-template').checked) {
+        createStandardReminders(data);
+        showToast('Kendaraan & jadwal standar ditambahkan.');
+      } else {
+        showToast('Kendaraan ditambahkan.');
+      }
     }
 
     saveState();
@@ -567,6 +736,7 @@
     if (!confirm(`Hapus kendaraan "${v.name}" beserta semua pengingat terkait?`)) return;
     state.vehicles = state.vehicles.filter((x) => x.id !== id);
     state.reminders = state.reminders.filter((r) => r.vehicleId !== id);
+    state.fuels = state.fuels.filter((f) => f.vehicleId !== id);
     saveState();
     renderAll();
     showToast('Kendaraan dihapus.');
@@ -797,6 +967,103 @@
     showToast('File kalender (.ics) diunduh.');
   }
 
+  // ---------- Fuel & CSV Export ----------
+  function openAddFuel() {
+    if (state.vehicles.length === 0) {
+      showToast('Tambahkan kendaraan terlebih dahulu.');
+      switchTab('vehicles');
+      openAddVehicle();
+      return;
+    }
+    renderVehicleOptions();
+    const veh = getVehicle($('#fuel-vehicle').value) || state.vehicles[0];
+    $('#fuel-vehicle').value = veh.id;
+    $('#fuel-date').value = todayISO();
+    $('#fuel-odometer').value = veh.odometer ?? 0;
+    $('#fuel-liters').value = '';
+    $('#fuel-cost').value = '';
+    $('#fuel-type').value = '';
+    $('#fuel-full-tank').checked = true;
+    openModal('modal-fuel');
+  }
+
+  function handleSaveFuel(e) {
+    e.preventDefault();
+    const vehicleId = $('#fuel-vehicle').value;
+    const veh = getVehicle(vehicleId);
+    const odo = Number($('#fuel-odometer').value || 0);
+    if (veh && odo > Number(veh.odometer || 0)) {
+      veh.odometer = odo;
+    }
+
+    state.fuels.push({
+      id: uid('fuel'),
+      vehicleId,
+      date: $('#fuel-date').value || todayISO(),
+      odometer: odo,
+      liters: Number($('#fuel-liters').value || 0),
+      cost: Number($('#fuel-cost').value || 0),
+      fuelType: $('#fuel-type').value.trim(),
+      fullTank: $('#fuel-full-tank').checked
+    });
+
+    saveState();
+    closeModal('modal-fuel');
+    renderAll();
+    showToast('Catatan BBM disimpan.');
+  }
+
+  function exportCSV() {
+    const activeSub = $('.subtab-btn.active')?.dataset.subtab || 'service';
+    const csvCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    let rows = [];
+    let filename = '';
+
+    if (activeSub === 'fuel') {
+      const effMap = computeFuelEfficiencyMap();
+      rows.push(['Tanggal', 'Kendaraan', 'Jenis BBM', 'Odometer (km)', 'Liter', 'Biaya (Rp)', 'Full Tank', 'Konsumsi (km/L)']);
+      state.fuels.forEach((f) => {
+        const veh = getVehicle(f.vehicleId);
+        rows.push([
+          f.date,
+          veh ? veh.name : '-',
+          f.fuelType || 'BBM',
+          f.odometer,
+          f.liters,
+          f.cost,
+          f.fullTank ? 'Ya' : 'Tidak',
+          effMap[f.id] ? effMap[f.id].toFixed(1) : ''
+        ]);
+      });
+      filename = `catatan-bbm-${todayISO()}.csv`;
+    } else {
+      rows.push(['Tanggal', 'Kendaraan', 'Kategori', 'Judul Servis', 'Odometer (km)', 'Biaya (Rp)', 'Catatan']);
+      state.history.forEach((h) => {
+        const veh = getVehicle(h.vehicleId);
+        rows.push([
+          h.date,
+          veh ? veh.name : '-',
+          h.category,
+          h.title,
+          h.odometer,
+          h.cost || 0,
+          h.notes || ''
+        ]);
+      });
+      filename = `riwayat-servis-${todayISO()}.csv`;
+    }
+
+    const csv = '\uFEFF' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast(`File ${filename} berhasil diunduh.`);
+  }
+
   // ---------- Backup Export / Import ----------
   function exportJSON() {
     const payload = {
@@ -828,7 +1095,8 @@
         state = {
           vehicles: data.vehicles,
           reminders: data.reminders,
-          history: Array.isArray(data.history) ? data.history : []
+          history: Array.isArray(data.history) ? data.history : [],
+          fuels: Array.isArray(data.fuels) ? data.fuels : []
         };
         saveState();
         renderAll();
@@ -914,17 +1182,40 @@
     $('#filter-vehicle').addEventListener('change', renderReminders);
     $('#filter-status').addEventListener('change', renderReminders);
     $('#search-reminder').addEventListener('input', renderReminders);
-    $('#filter-history-vehicle').addEventListener('change', renderHistory);
+    $('#filter-history-vehicle').addEventListener('change', () => {
+      renderHistory();
+      renderFuel();
+    });
+    $('#search-history').addEventListener('input', () => {
+      renderHistory();
+      renderFuel();
+    });
+
+    // Subtabs (Servis vs BBM)
+    $$('.subtab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const sub = btn.dataset.subtab;
+        $$('.subtab-btn').forEach((b) => b.classList.toggle('active', b.dataset.subtab === sub));
+        $$('.subpanel').forEach((p) => p.classList.toggle('active', p.id === `subpanel-${sub}`));
+      });
+    });
 
     // Primary add buttons
     $('#btn-add-vehicle').addEventListener('click', openAddVehicle);
     $('#btn-add-reminder').addEventListener('click', () => openAddReminder());
+    $('#btn-add-fuel').addEventListener('click', openAddFuel);
+    $('#btn-export-csv').addEventListener('click', exportCSV);
 
     // Forms
     $('#form-vehicle').addEventListener('submit', handleSaveVehicle);
     $('#form-reminder').addEventListener('submit', handleSaveReminder);
     $('#form-complete').addEventListener('submit', handleCompleteReminder);
     $('#form-odometer').addEventListener('submit', handleSaveOdometer);
+    $('#form-fuel').addEventListener('submit', handleSaveFuel);
+    $('#fuel-vehicle').addEventListener('change', (e) => {
+      const veh = getVehicle(e.target.value);
+      if (veh) $('#fuel-odometer').value = veh.odometer ?? 0;
+    });
 
     // Smart category suggestions when adding a new reminder
     $('#reminder-category').addEventListener('change', (e) => {
@@ -963,7 +1254,14 @@
       else if (action === 'add-rem-for-veh') openAddReminder(id);
       else if (action === 'edit-veh') openEditVehicle(id);
       else if (action === 'delete-veh') deleteVehicle(id);
-      else if (action === 'delete-his') {
+      else if (action === 'delete-fuel') {
+        if (confirm('Hapus catatan BBM ini?')) {
+          state.fuels = state.fuels.filter((f) => f.id !== id);
+          saveState();
+          renderFuel();
+          showToast('Catatan BBM dihapus.');
+        }
+      } else if (action === 'delete-his') {
         if (confirm('Hapus catatan riwayat ini?')) {
           state.history = state.history.filter((h) => h.id !== id);
           saveState();
@@ -991,7 +1289,7 @@
 
     $('#btn-clear-all').addEventListener('click', () => {
       if (!confirm('Yakin ingin menghapus SEMUA data kendaraan, pengingat, dan riwayat?')) return;
-      state = { vehicles: [], reminders: [], history: [] };
+      state = { vehicles: [], reminders: [], history: [], fuels: [] };
       saveState();
       renderAll();
       showToast('Semua data dihapus.');
