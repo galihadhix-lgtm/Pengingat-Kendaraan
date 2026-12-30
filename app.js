@@ -296,6 +296,10 @@
     $('#stat-ok').textContent = ok;
     $('#stat-total').textContent = evaluated.length;
 
+    $$('.stat-card').forEach((card) => {
+      card.classList.toggle('is-active', card.dataset.filterStatus === statusFilter);
+    });
+
     const dueBadge = $('#nav-badge-due');
     const urgentCount = overdue + soon;
     dueBadge.textContent = urgentCount;
@@ -325,7 +329,7 @@
     if (filtered.length === 0) {
       listEl.innerHTML = `
         <div class="empty-state">
-          <div style="font-size:2rem">🔔</div>
+          <div class="empty-state-icon">🔔</div>
           <h3>Belum ada pengingat yang cocok</h3>
           <p>${state.vehicles.length === 0 ? 'Tambahkan kendaraan terlebih dahulu, lalu buat pengingat servis atau pajak.' : 'Klik "+ Tambah Pengingat" untuk membuat jadwal baru.'}</p>
         </div>
@@ -410,7 +414,7 @@
     if (state.vehicles.length === 0) {
       listEl.innerHTML = `
         <div class="empty-state">
-          <div style="font-size:2rem">🚗</div>
+          <div class="empty-state-icon">🚗</div>
           <h3>Belum ada kendaraan</h3>
           <p>Tambahkan mobil atau motor pribadi Anda untuk mulai membuat pengingat.</p>
         </div>
@@ -468,7 +472,7 @@
     if (items.length === 0) {
       listEl.innerHTML = `
         <div class="empty-state">
-          <div style="font-size:2rem">🧾</div>
+          <div class="empty-state-icon">🧾</div>
           <h3>Belum ada riwayat servis</h3>
           <p>Saat Anda menekan tombol "✓ Selesai" pada pengingat, catatannya akan tersimpan di sini.</p>
         </div>
@@ -486,9 +490,9 @@
               <strong>${escapeHTML(h.title)}</strong>
               <div class="card-meta">${escapeHTML(vehName)} • ${escapeHTML(h.category)}</div>
               <div class="card-meta">📅 ${formatDateID(h.date)} • 🛣️ ${formatNumber(h.odometer)} km</div>
-              ${h.notes ? `<p class="card-notes" style="margin-top:6px">${escapeHTML(h.notes)}</p>` : ''}
+              ${h.notes ? `<p class="card-notes history-item-notes">${escapeHTML(h.notes)}</p>` : ''}
             </div>
-            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+            <div class="history-item-side">
               <span class="history-cost">${h.cost ? formatRupiah(h.cost) : '-'}</span>
               <button class="btn btn-sm btn-ghost" data-action="delete-his" data-id="${escapeHTML(h.id)}" type="button">Hapus</button>
             </div>
